@@ -62,29 +62,29 @@ flowchart TB
 ### 1. 全自动识别硬件一键部署（推荐）
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/YOUR_GITHUB_USER/ai-platform/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/renzituo96/ai-platform/main/scripts/install.sh | bash
 ```
 
 ### 2. 常用生产场景示例
 
 ```bash
 # 场景 A：标准 VPS 绑定公网域名并自动签发 Let's Encrypt HTTPS 证书
-curl -fsSL https://raw.githubusercontent.com/YOUR_GITHUB_USER/ai-platform/main/scripts/install.sh | bash -s -- \
+curl -fsSL https://raw.githubusercontent.com/renzituo96/ai-platform/main/scripts/install.sh | bash -s -- \
   --domain ai.example.com --email ops@example.com
 
 # 场景 B：大显存 NVIDIA GPU VPS 强制使用 vLLM 高并发推理
-curl -fsSL https://raw.githubusercontent.com/YOUR_GITHUB_USER/ai-platform/main/scripts/install.sh | bash -s -- \
+curl -fsSL https://raw.githubusercontent.com/renzituo96/ai-platform/main/scripts/install.sh | bash -s -- \
   --mode gpu-vllm --model Qwen/Qwen2.5-7B-Instruct
 
 # 场景 C：本地推理 + 接入外部云端模型混合路由与自动 Fallback
-curl -fsSL https://raw.githubusercontent.com/YOUR_GITHUB_USER/ai-platform/main/scripts/install.sh | bash -s -- \
+curl -fsSL https://raw.githubusercontent.com/renzituo96/ai-platform/main/scripts/install.sh | bash -s -- \
   --cloud-base-url "https://api.example.com/v1" \
   --cloud-api-key "YOUR_CLOUD_KEY" \
   --cloud-model "Qwen3.8-Flash-Next,DeepSeek-V4.1-Flash" \
   --cloud-fallback true
 
 # 场景 D：已有 Kubernetes 集群（EKS/GKE/ACK/kubeadm）跳过 K3s 安装直接部署
-git clone https://github.com/YOUR_GITHUB_USER/ai-platform.git && cd ai-platform
+git clone https://github.com/renzituo96/ai-platform.git && cd ai-platform
 bash scripts/install.sh --skip-k3s --mode cpu
 ```
 

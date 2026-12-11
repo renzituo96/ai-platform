@@ -11,7 +11,7 @@ set -euo pipefail
 
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH}"
 
-DEFAULT_REPO="${AI_PLATFORM_REPO:-YOUR_GITHUB_USER/ai-platform}"
+DEFAULT_REPO="${AI_PLATFORM_REPO:-renzituo96/ai-platform}"
 DEFAULT_REF="${AI_PLATFORM_REF:-main}"
 
 # Defaults (override via CLI flags or env vars)
