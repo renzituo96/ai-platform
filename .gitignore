@@ -1,0 +1,24 @@
+# Secrets & local operator credentials (NEVER commit)
+.env
+.env.*
+*.env
+credentials*
+*secret*.yaml
+*secret*.yml
+kubeconfig*
+*.pem
+*.key
+
+# Backups & runtime artifacts
+backups/
+*.sql
+*.sql.gz
+*.log
+*.tmp
+*.bak
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

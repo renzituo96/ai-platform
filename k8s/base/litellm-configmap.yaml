@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-config
+  namespace: ai-platform
+  labels:
+    app: litellm
+data:
+  config.yaml: |
+    model_list:
+      - model_name: ai-default
+        litellm_params:
+          model: ollama_chat/qwen2.5:1.5b
+          api_base: http://ollama.ai-platform.svc.cluster.local:11434
+          timeout: 120
+      - model_name: local-llm
+        litellm_params:
+          model: ollama_chat/qwen2.5:1.5b
+          api_base: http://ollama.ai-platform.svc.cluster.local:11434
+          timeout: 120
+
+    litellm_settings:
+      drop_params: true
+      set_verbose: false
+      num_retries: 2
+      request_timeout: 120
+      callbacks: ["prometheus"]
+      cache: true
+      cache_params:
+        type: redis
+        host: redis.ai-platform.svc.cluster.local
+        port: 6379
+        password: os.environ/REDIS_PASSWORD
+
+    router_settings:
+      routing_strategy: simple-shuffle
+      redis_host: redis.ai-platform.svc.cluster.local
+      redis_port: 6379
+      redis_password: os.environ/REDIS_PASSWORD
+      allowed_fails: 2
+      cooldown_time: 30
+
+    general_settings:
+      master_key: os.environ/LITELLM_MASTER_KEY
+      database_url: os.environ/DATABASE_URL
+      store_model_in_db: true
+      allow_requests_on_db_unavailable: true
+      ui_access_mode: admin_only

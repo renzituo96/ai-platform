@@ -1,0 +1,131 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 30s
+      evaluation_interval: 30s
+      scrape_timeout: 15s
+
+    rule_files:
+      - /etc/prometheus/alerts.yml
+
+    scrape_configs:
+      - job_name: "prometheus"
+        static_configs:
+          - targets: ["localhost:9090"]
+
+      - job_name: "litellm-gateway"
+        metrics_path: /metrics/
+        authorization:
+          type: Bearer
+          credentials_file: /etc/prometheus/secrets/metrics_token
+        static_configs:
+          - targets: ["litellm.ai-platform.svc.cluster.local:4000"]
+            labels:
+              app: "litellm"
+              namespace: "ai-platform"
+
+      - job_name: "kubernetes-pods"
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: true
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+            action: replace
+            target_label: __metrics_path__
+            regex: (.+)
+          - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            target_label: app
+
+      - job_name: "kubernetes-cadvisor"
+        scheme: https
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+          insecure_skip_verify: true
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - action: labelmap
+            regex: __meta_kubernetes_node_label_(.+)
+          - target_label: __address__
+            replacement: kubernetes.default.svc:443
+          - source_labels: [__meta_kubernetes_node_name]
+            regex: (.+)
+            target_label: __metrics_path__
+            replacement: /api/v1/nodes/${1}/proxy/metrics/cadvisor
+
+  alerts.yml: |
+    groups:
+      - name: ai-platform-slo
+        rules:
+          - alert: LiteLLMGatewayDown
+            expr: up{app="litellm"} == 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "LiteLLM AI Gateway is unreachable"
+              description: "LiteLLM scrape target has been down for >1 minute."
+
+          - alert: LiteLLMHighErrorRate
+            expr: |
+              (
+                sum(rate(litellm_proxy_failed_requests_metric_total[5m]))
+                /
+                clamp_min(sum(rate(litellm_proxy_total_requests_metric_total[5m])), 0.001)
+              ) > 0.05
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High AI Gateway error rate (>5%)"
+              description: "More than 5% of LiteLLM API requests failed over the past 5 minutes."
+
+          - alert: LiteLLMHighLatencyP95
+            expr: |
+              histogram_quantile(0.95, sum(rate(litellm_request_total_latency_metric_bucket[5m])) by (le)) > 20
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "AI Gateway P95 latency > 20s"
+              description: "95th percentile inference latency exceeded 20 seconds."
+
+          - alert: ContainerHighMemoryUsage
+            expr: |
+              (
+                container_memory_working_set_bytes{namespace="ai-platform",container!=""}
+                /
+                kube_pod_container_resource_limits{resource="memory"}
+              ) > 0.90
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "ai-platform container memory > 90% of limit"
+              description: "Pod {{ $labels.pod }} container {{ $labels.container }} is near OOM limit."
+
+          - alert: GPUHighTemperature
+            expr: DCGM_FI_DEV_GPU_TEMP > 85
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "NVIDIA GPU temperature exceeds 85C"
+              description: "GPU {{ $labels.gpu }} temperature is {{ $value }}C."

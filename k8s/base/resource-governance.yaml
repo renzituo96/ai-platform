@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: ai-platform-quota
+  namespace: ai-platform
+spec:
+  hard:
+    requests.cpu: "16"
+    limits.cpu: "32"
+    requests.memory: "32Gi"
+    limits.memory: "64Gi"
+    pods: "24"
+    persistentvolumeclaims: "8"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: ai-platform-limit-range
+  namespace: ai-platform
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      default:
+        cpu: "2"
+        memory: 2Gi

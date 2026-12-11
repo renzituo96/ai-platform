@@ -1,0 +1,54 @@
+name: CI — Lint, Kustomize & Kubernetes Schema Validation
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  shellcheck:
+    name: ShellCheck Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run ShellCheck on all bash scripts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          shellcheck -x -S warning scripts/*.sh scripts/lib/*.sh
+
+  k8s-validate:
+    name: Kustomize & Kubeconform Validation
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        overlay:
+          - k8s/overlays/cpu
+          - k8s/overlays/gpu-ollama
+          - k8s/overlays/gpu-vllm
+          - k8s/monitoring
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install kustomize and kubeconform
+        run: |
+          curl -sSL https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh | bash
+          sudo mv kustomize /usr/local/bin/
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          sudo mv kubeconform /usr/local/bin/
+      - name: Render and validate ${{ matrix.overlay }}
+        run: |
+          kustomize build "${{ matrix.overlay }}" > /tmp/rendered.yaml
+          kubeconform -summary -strict -ignore-missing-schemas /tmp/rendered.yaml
+
+  secret-scan:
+    name: Secret Leak Guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure no hardcoded API keys or credentials exist in repo
+        run: |
+          if grep -rnE '(rc-[a-f0-9]{20,}|sk-[a-zA-Z0-9]{20,}|BEGIN (RSA |EC )?PRIVATE KEY)' --exclude-dir=.git .; then
+            echo "ERROR: Potential hardcoded secret detected!"
+            exit 1
+          fi
+          echo "No hardcoded secrets found."

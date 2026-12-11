@@ -1,0 +1,53 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ollama-model-loader
+  namespace: ai-platform
+  labels:
+    app: model-loader
+    app.kubernetes.io/part-of: ai-platform
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: model-loader
+        app.kubernetes.io/part-of: ai-platform
+    spec:
+      serviceAccountName: inference-sa
+      restartPolicy: OnFailure
+      containers:
+        - name: pull-model
+          image: curlimages/curl:8.12.1
+          env:
+            - name: DEFAULT_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: inference-config
+                  key: DEFAULT_MODEL
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              echo "Waiting for Ollama API..."
+              for i in $(seq 1 60); do
+                if curl -fsS http://ollama.ai-platform.svc.cluster.local:11434/api/tags >/dev/null 2>&1; then
+                  break
+                fi
+                sleep 3
+              done
+              echo "Pulling model: ${DEFAULT_MODEL} ..."
+              curl -fsS -X POST http://ollama.ai-platform.svc.cluster.local:11434/api/pull \
+                -H "Content-Type: application/json" \
+                -d "{\"name\":\"${DEFAULT_MODEL}\",\"stream\":false}"
+              echo ""
+              echo "Model ${DEFAULT_MODEL} is ready."
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
